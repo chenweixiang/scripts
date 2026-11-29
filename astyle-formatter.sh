@@ -19,13 +19,14 @@ scriptLocation=""
 astyleName="astyle"
 astyleBinary=""
 astyleChoiceOne="No"
+astyleChoiceOneBinary=""
 astyleChoiceTwo="No"
 
 # Source file specified by option '-f <file>'
 sourceFile=""
 
 # Default path if option '-d <path>' is not specified
-path=`pwd`
+path=$(pwd)
 
 # Default wildcard if option '-w <wildcard>' is not specified
 wildcard="*.h *.hpp *.hxx *.c *.cc *.cxx *.c++"
@@ -35,7 +36,7 @@ caseSensitive="No"
 
 # Don't search subdirectory of specified directory if option '-r' is not specified
 recursive="No"
-findOptionMaxdepth="-maxdepth 1"
+findOptionMaxdepth=(-maxdepth 1)
 
 # Don't print debug information by default if option '-v' is not specified
 verbose="No"
@@ -52,11 +53,11 @@ verbose="No"
 # -Y  : Indent C++ comments beginning in column one. This option will allow the comments to be indented with the code.
 # -xb : Break one line headers (e.g. 'if', 'while', 'else', ...) from a statement residing on the same line.
 # -xf : Attach the return type to the function name. This option is for the function definitions.
-# -xh : Attach the return type to the function name. This option is for the function declarations or signatures. 
+# -xh : Attach the return type to the function name. This option is for the function declarations or signatures.
 # -xg : Insert space padding after commas. This is not needed if pad-oper (option '-p') is used.
 # -xV : Attach the closing 'while' of a 'do-while' statement to the closing brace.
 #
-astyleOptions="--style=allman --indent=spaces=4 -c -j -n -p -y -H -Y -xb -xf -xh -xg -xV"
+astyleOptions=(--style=allman --indent=spaces=4 -c -j -n -p -y -H -Y -xb -xf -xh -xg -xV)
 
 #-------------------------------------------------------------------------------
 # 2) Usage
@@ -65,9 +66,9 @@ astyleOptions="--style=allman --indent=spaces=4 -c -j -n -p -y -H -Y -xb -xf -xh
 function usage(){
     echo
     echo "Usage:"
-    echo "${scriptName} [-b <astyle>] [-h]"
-    echo "${scriptName} [-b <astyle>] [-f <file>] [-v]"
-    echo "${scriptName} [-b <astyle>] [-d <path>] [-w <wildcard>] [-n] [-r] [-v]"
+    echo "${scriptName} [-b <astyle> | -c] [-h]"
+    echo "${scriptName} [-b <astyle> | -c] [-f <file>] [-v]"
+    echo "${scriptName} [-b <astyle> | -c] [-d <path>] [-w <wildcard>] [-n] [-r] [-v]"
     echo
     echo "-b <astyle>"
     echo "    Specify the location of executable astyle if it's not installed on your"
@@ -76,7 +77,8 @@ function usage(){
     echo "    Otherwise, use the astyle on the server."
     echo
     echo "-c"
-    echo ""
+    echo "    Use the executable 'astyle' located in the same directory as this script."
+    echo "    Option '-b <astyle>' has higher priority than '-c' if both are specified."
     echo
     echo "-f <file>"
     echo "    Specify the file you want to format. In order to reach the file, absolute"
@@ -143,14 +145,14 @@ do
             ;;
         r)  # -r
             recursive="Yes"
-            findOptionMaxdepth=""
+            findOptionMaxdepth=()
             ;;
         v)  # -v
             verbose="Yes"
             ;;
         h)  # -h
             usage
-            exit 1
+            exit 0
             ;;
         ?)  # unkonw argument
             echo "ERROR: Unknown argument"
@@ -164,27 +166,27 @@ function getLocCurScript() {
     SOURCE="${BASH_SOURCE[0]}"
     while [ -h "${SOURCE}" ]; do        # resolve $SOURCE until the file is no longer a symlink
         TARGET="$(readlink "${SOURCE}")"
-        if [[ ${TARGET} == "/*" ]]; then
-            if [ ${verbose} == "Yes" ]; then
+        if [[ ${TARGET} == /* ]]; then
+            if [ "${verbose}" == "Yes" ]; then
                 echo "INFO: SOURCE '${SOURCE}' is an absolute symlink to '${TARGET}'"
             fi
             SOURCE="${TARGET}"
         else
             DIR="$( dirname "${SOURCE}" )"
-            if [ ${verbose} == "Yes" ]; then
+            if [ "${verbose}" == "Yes" ]; then
                 echo "INFO: SOURCE '${SOURCE}' is a relative symlink to '${TARGET}' (relative to '${DIR}')"
             fi
             SOURCE="${DIR}/${TARGET}"   # if $SOURCE was a relative symlink, we need to resolve it relative to the path where the symlink file was located
         fi
     done
 
-    if [ ${verbose} == "Yes" ]; then
+    if [ "${verbose}" == "Yes" ]; then
         echo "INFO: SOURCE is '${SOURCE}'"
     fi
 
     RDIR="$( dirname "${SOURCE}" )"
     DIR="$( cd -P "$( dirname "${SOURCE}" )" && pwd )"
-    if [ ${verbose} == "Yes" ]; then
+    if [ "${verbose}" == "Yes" ]; then
         if [ "${DIR}" != "${RDIR}" ]; then
             echo "INFO: DIR '${RDIR}' resolves to '${DIR}'"
         fi
@@ -196,76 +198,78 @@ function getLocCurScript() {
 }
 
 # Option "-b <astyle>" has higher priority than "-c" if both of them are specified
-if [ ${astyleChoiceOne} == "Yes" ]; then
+if [ "${astyleChoiceOne}" == "Yes" ]; then
     astyleBinary=${astyleChoiceOneBinary}
-elif [ ${astyleChoiceTwo} == "Yes" ]; then
+elif [ "${astyleChoiceTwo}" == "Yes" ]; then
     getLocCurScript
     astyleBinary="${scriptLocation}/astyle"
 else	# default astyle on system
-	astyleBinary=`which ${astyleName}`
-	if [ x${astyleBinary} == x ]; then
-		echo "ERROR: No ${astyleName} is found on system!"
-		exit 1
-	fi
+    astyleBinary=$(command -v "${astyleName}")
+    if [ -z "${astyleBinary}" ]; then
+        echo "ERROR: No ${astyleName} is found on system!"
+        exit 1
+    fi
 fi
 
-# Check the executable astyle is exist
-if [ ! -f ${astyleBinary} ]; then
-    echo "ERROR: Cannot find astyle binary ${astyleBinary} on system!"
+# Check the executable astyle is exist (it may be a name in PATH or a path)
+whichAstyleBinary=$(command -v "${astyleBinary}")
+if [ -z "${astyleBinary}" ] || [ -z "${whichAstyleBinary}" ] || [ ! -x "${whichAstyleBinary}" ]; then
+    echo "ERROR: Cannot find executable astyle binary '${astyleBinary}' on system!"
     exit 1
 fi
-
-# The information of choosen executable astyle
-whichAstyleBinary=`which ${astyleBinary}`
 
 #-------------------------------------------------------------------------------
 # 4) Use astyle to format specified source files
 #-------------------------------------------------------------------------------
 
-if [ x${sourceFile} == x ]; then
+if [ -z "${sourceFile}" ]; then
     # Format: ${scriptName} [-b <astyle>] [-d <path>] [-w <wildcard>] [-i] [-r] [-v]
 
     # Case sensitive or not, which impact the option of find command
-    if [ ${caseSensitive} == "Yes" ]; then
+    if [ "${caseSensitive}" == "Yes" ]; then
         findCaseSensitive="-name"
     else
         findCaseSensitive="-iname"
     fi
 
-    # Combine find options together
-    findOptionName=""
-    firstItem="Yes"
+    # Combine find options together: \( -iname w1 -o -iname w2 ... \)
+    # The wildcards are kept as separate arguments, so that the shell will not expand them.
+    findOptionName=()
     for wcard in ${wildcard}; do
-        if [ ${firstItem} == "Yes" ]; then
-            findOptionName="${findOptionName} ${findCaseSensitive} ${wcard}"
-        else
-            findOptionName="${findOptionName} -o ${findCaseSensitive} ${wcard}"
+        if [ ${#findOptionName[@]} -gt 0 ]; then
+            findOptionName+=(-o)
         fi
-        firstItem="No"
+        findOptionName+=("${findCaseSensitive}" "${wcard}")
     done
-    if [ ${verbose} == "Yes" ]; then
+    if [ ${#findOptionName[@]} -eq 0 ]; then
+        echo "ERROR: Empty wildcard!"
+        exit 1
+    fi
+
+    if [ "${verbose}" == "Yes" ]; then
         echo "Astyle binary  : ${whichAstyleBinary}"
-        echo "Astyle version : `${whichAstyleBinary} --version`"
-        echo "Astyle options : ${astyleOptions}"
+        echo "Astyle version : $("${whichAstyleBinary}" --version)"
+        echo "Astyle options : ${astyleOptions[*]}"
         echo "Path           : ${path}"
         echo "Wildcard       : ${wildcard}"
-        echo "Find options   : ${findOptionName}"
+        echo "Find options   : ${findOptionName[*]}"
     fi
 
     # Search specified source files and format them
-    find ${path} ${findOptionMaxdepth} ${findOptionName} | xargs ${astyleBinary} ${astyleOptions}
+    find "${path}" "${findOptionMaxdepth[@]}" -type f \( "${findOptionName[@]}" \) -print0 \
+        | xargs -0 -r "${whichAstyleBinary}" "${astyleOptions[@]}"
 else
     # Format: ${scriptName} [-b <astyle>] [-f <file>] [-v]
-    if [ -f ${sourceFile} ]; then
-        if [ ${verbose} == "Yes" ]; then
+    if [ -f "${sourceFile}" ]; then
+        if [ "${verbose}" == "Yes" ]; then
             echo "Astyle binary  : ${whichAstyleBinary}"
-            echo "Astyle version : `${whichAstyleBinary} --version`"
-            echo "Astyle option  : ${astyleOptions}"
+            echo "Astyle version : $("${whichAstyleBinary}" --version)"
+            echo "Astyle option  : ${astyleOptions[*]}"
             echo "Inputted file  : ${sourceFile}"
         fi
-        ${astyleBinary} ${astyleOptions} ${sourceFile}
+        "${whichAstyleBinary}" "${astyleOptions[@]}" "${sourceFile}"
     else
         echo "ERROR: Input file ${sourceFile} doesn't exist!"
+        exit 1
     fi
 fi
-
