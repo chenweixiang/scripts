@@ -1,26 +1,41 @@
 #!/bin/bash
 
-TOP_SRC_TREE="/home/chenwx/linux"
+################################################################################
+# Run checkpatch.pl on each sub-directory of drivers/staging in linux kernel.  #
+#                                                                              #
+# Usage:                                                                       #
+#   checkpatch-staging.sh [<top-of-linux-source-tree>]                         #
+#                                                                              #
+# The source tree can also be given by environment variable TOP_SRC_TREE.      #
+# Default: ~/linux                                                             #
+################################################################################
+
+set -u
+
+TOP_SRC_TREE="${1:-${TOP_SRC_TREE:-$HOME/linux}}"
 STAGING_DIR="$TOP_SRC_TREE/drivers/staging"
 SCRIPT_DIR="$TOP_SRC_TREE/scripts"
-RESOULT_DIR="$TOP_SRC_TREE/checkpatch-staging"
+RESULT_DIR="$TOP_SRC_TREE/checkpatch-staging"
 
-if [ -d "$RESOULT_DIR" ]; then
-	`rm -rf $RESOULT_DIR`
+if [ ! -d "$STAGING_DIR" ] || [ ! -x "$SCRIPT_DIR/checkpatch.pl" ]; then
+	echo "ERROR: '$TOP_SRC_TREE' is not a linux source tree (no drivers/staging or scripts/checkpatch.pl)!" >&2
+	exit 1
 fi
 
-`mkdir $RESOULT_DIR`
+# Only remove the result directory of a previous run, never anything else
+if [ -d "$RESULT_DIR" ]; then
+	rm -rf -- "$RESULT_DIR"
+fi
+mkdir -p -- "$RESULT_DIR" || exit 1
 
-DIRS=`find $STAGING_DIR -maxdepth 1 -type d`
-for dir in $DIRS
-do
-	lastdir=${dir##*/}
-	if [ "$lastdir" == "staging" ]; then
+while IFS= read -r -d '' dir; do
+	lastdir="${dir##*/}"
+	if [ "$dir" == "$STAGING_DIR" ]; then
 		echo "Don't care of files in top directory $dir!"
 	else
-		echo "Checking $dir > $RESOULT_DIR/$lastdir.log"
-		`find $dir -type f -name "*.[hc]" | xargs $SCRIPT_DIR/checkpatch.pl -terse -f > $RESOULT_DIR/$lastdir.log`
+		echo "Checking $dir > $RESULT_DIR/$lastdir.log"
+		find "$dir" -type f -name "*.[hc]" -print0 \
+			| xargs -0 -r "$SCRIPT_DIR/checkpatch.pl" -terse -f > "$RESULT_DIR/$lastdir.log"
 	fi
 	echo
-done
-
+done < <(find "$STAGING_DIR" -maxdepth 1 -type d -print0)
