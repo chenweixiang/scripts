@@ -240,11 +240,11 @@ alias fdf              'find -not -empty -type f -printf "%s\n" | sort -rn | uni
 
 # Find specific file within current path
 # Example: ff '*.txt'
-alias ff               'find "$PWD" -noignore_readdir_race -nowarn -type f -iname'
+alias ff               'find "`pwd -P`" -noignore_readdir_race -nowarn -type f -iname'
 
 # Find specific directory within current path
 # Example: fd 'unit*'
-alias fd               'find "$PWD" -noignore_readdir_race -nowarn -type d -iname'
+alias fd               'find "`pwd -P`" -noignore_readdir_race -nowarn -type d -iname'
 
 # Find specific file within current path
 alias sff              '~/scripts/find_files.py -t f -s'
